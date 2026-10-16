@@ -1,0 +1,14 @@
+# Versions the reported results were produced with (Python 3.12.12, CUDA 12.8, pandoc 3.6.4).
+torch==2.9.1
+torchvision==0.24.1
+torch-geometric==2.8.0.post1
+numpy==2.3.5
+pandas==2.3.3
+scipy==1.17.0
+scikit-learn==1.8.0
+matplotlib==3.10.8
+pillow==12.1.0
+pyarrow==25.0.1
+tabulate==0.10.0
+# Required: without OpenCV, src/dataset_v2.py silently skips CLAHE.
+opencv-python-headless==5.0.0.93
