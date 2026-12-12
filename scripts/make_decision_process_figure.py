@@ -3,7 +3,8 @@
 Fig. 4 of the manuscript: how the model reaches a decision, step by step, for one test patient, and how often the
 same decision is reached after rewiring, for every test patient.
 
-  a  the radiograph, with the 7 x 7 grid of the encoder's output
+  a  an illustrative public-domain radiograph (not the patient's, which is under a data use agreement and is not
+     reproduced; see scripts/illustrative_radiograph.py), with the 7 x 7 grid of the encoder's output
   b  what the graph receives: the change in each of the 49 feature vectors caused by the radiograph
   c  where the tokens are written: the 1,024 input neurons at their soma positions, coloured by the image position
      of the token each one receives
@@ -14,9 +15,11 @@ same decision is reached after rewiring, for every test patient.
   h  composite probability from the connectome model against the rewired model, all test patients
 
 Everything is measured on trained models of the matched comparison (default v2r_fly_s0, v2r_comp_s0; v2r_fly_s1 as
-the between-run reference in h). The patient is chosen by a fixed rule (firing_common.pick_case).
+the between-run reference in h). The patient is chosen by a fixed rule (firing_common.pick_case). Panels b to h are
+computed from that patient's radiograph whatever panel a shows.
 
     python3 scripts/make_decision_process_figure.py      # reports/figures/publication/ms_fig4_decision_process.{pdf,png,json}
+    python3 scripts/make_decision_process_figure.py --study-radiograph    # panel a shows the patient's radiograph: local use only
 
 The sidecar JSON holds aggregate values only (no patient identifier).
 """
@@ -44,6 +47,7 @@ from paths import RUNS, IMAGES                                                  
 from dataset_v2 import get_dataloaders_v2, CONT_COLS, THRESHOLDS, CLAHE                           # noqa: E402
 from firing_common import load_model, deviation, geometry, pick_case, LABELS                      # noqa: E402
 from make_hero_figure import brain, project, STYLES, NO_POSITION                                  # noqa: E402
+import illustrative_radiograph                                                                    # noqa: E402
 
 S = STYLES['light']; REG = S['comp']
 REGIONS = [('visual', 'Input neurons (optic lobe)'), ('central', 'Central brain'), ('vnc', 'Nerve cord'), ('visceral', 'Visceral'), ('readout', 'Readout')]
@@ -108,7 +112,8 @@ def compute(args):
     sd = np.array([stats[c_]['std'] for c_ in CONT_COLS]); mn = np.array([stats[c_]['mean'] for c_ in CONT_COLS])
     Rf = out['fly']
     return dict(G=G, res=out, hi=np.percentile(np.concatenate([out[t]['dev'].ravel() for t in out]), 97), rule=rule, L=Rf['dev'].shape[0] - 1,
-                cxr=np.array(CLAHE()(Image.open(IMAGES / row.cxr_filename).convert('L'))),
+                cxr=np.array(CLAHE()(Image.open(IMAGES / row.cxr_filename).convert('L'))) if args.study_radiograph else illustrative_radiograph.load(equalise=True),
+                illustrative=not args.study_radiograph,
                 inp_xy=project(coords[inp]), inp_has=has, tok_rc=(r, c), d_adj=d_adj, d_rand=d_rand,
                 mu_cm=Rf['mu'] * sd + mn, sg_cm=Rf['sigma'] * sd, thr_cm=np.array([THRESHOLDS[c_]['M' if row.sex == 'M' else 'F'] for c_ in CONT_COLS]),
                 meas_cm=np.array([float(row[c_]) for c_ in CONT_COLS]), true=[int(row.slvh), int(row.dlv), int(row.composite_slvh_dlv)],
@@ -142,7 +147,7 @@ def draw(D):
     # ---------------------------------------------------------------- a  radiograph with the encoder's grid
     ax = axi(0.20, T1 - 1.56, 1.50, 1.50)
     ax.imshow(D['cxr'], cmap='gray', vmin=0, vmax=255, extent=(0, 7, 7, 0)); grid7(ax, 0.45)
-    title('a', 'Radiograph', 0.20, T1)
+    title('a', 'Radiograph (illustrative)' if D['illustrative'] else 'Radiograph', 0.20, T1)
     ax.text(0.5, -0.04, 'grid: the 7 \u00d7 7 cells of the encoder output', transform=ax.transAxes, ha='center', va='top', fontsize=5.3, color='0.35')
 
     # ---------------------------------------------------------------- b  what the graph receives
@@ -238,11 +243,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--fly', default='v2r_fly_s0'); ap.add_argument('--null', default='v2r_comp_s0'); ap.add_argument('--fly2', default='v2r_fly_s1')
     ap.add_argument('--case', default='composite'); ap.add_argument('--pick', default='max')
+    ap.add_argument('--study-radiograph', action='store_true', help="draw the patient's own radiograph in panel a (data use agreement: do not distribute)")
     args = ap.parse_args()
     D = compute(args); fig = draw(D)
-    fs.save(fig, 'ms_fig4_decision_process')
+    fs.save(fig, 'ms_fig4_decision_process' if D['illustrative'] else 'ms_fig4_decision_process_study_radiograph')
+    if not D['illustrative']:
+        return                                                                    # the sidecar belongs to the distributed figure
     Rf = D['res']['fly']; L = D['L']
-    json.dump({'fly_run': args.fly, 'null_run': args.null, 'second_fly_run': args.fly2, 'rule': D['rule'], 'labels': dict(zip(['slvh', 'dlv', 'composite'], D['true'])),
+    json.dump({'panel_a': illustrative_radiograph.CREDIT + '; not the patient of panels b to h', 'fly_run': args.fly, 'null_run': args.null, 'second_fly_run': args.fly2, 'rule': D['rule'], 'labels': dict(zip(['slvh', 'dlv', 'composite'], D['true'])),
                'n_input_neurons': int(len(D['inp_has'])), 'input_neurons_with_position': int(D['inp_has'].sum()),
                'adjacent_token_soma_distance_um_median': float(np.median(D['d_adj'])), 'random_pair_soma_distance_um_median': float(np.median(D['d_rand'])),
                'pct_drawn_neurons_reached_per_layer': [float(100 * (Rf['dev'][k + 1] > 0.25 ** 2 * D['hi']).mean()) for k in range(L)],

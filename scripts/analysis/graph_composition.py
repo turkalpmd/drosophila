@@ -36,10 +36,14 @@ def main():
     neurons = meta[~meta.super_class.isin(NON_NEURON)]
     fly = load('banc80k'); sc = G.super_class_per_node(fly)
     in_release = neurons.super_class.value_counts().to_dict(); in_graph = dict(zip(*np.unique(sc, return_counts=True)))
-    out['release'] = {'metadata_rows': int(len(meta)), 'annotated_neurons': int(len(neurons)), 'edge_table': 'banc_888_edgelist_simple_v3.feather',
-                      'min_synapses_per_connection': 2}
+    # the release metadata list some neurons more than once (same root_id); a neuron is counted once
+    n_unique = int(neurons.root_id.nunique()); dup = neurons[neurons.root_id.duplicated(keep=False)]
+    out['release'] = {'metadata_rows': int(len(meta)), 'annotated_neuron_rows': int(len(neurons)), 'annotated_neurons': n_unique,
+                      'neurons_listed_more_than_once': int(dup.root_id.nunique()),
+                      'neurons_listed_under_two_classes': int((dup.groupby('root_id').super_class.nunique() > 1).sum()),
+                      'edge_table': 'banc_888_edgelist_simple_v3.feather', 'min_synapses_per_connection': 2}
     out['graph'] = {'nodes': int(fly['total_nodes']), 'edges': int(fly['edge_index'].size(1)),
-                    'share_of_annotated_neurons': float(fly['total_nodes'] / len(neurons)),
+                    'share_of_annotated_neurons': float(fly['total_nodes'] / n_unique),
                     'readout_neurons': int(len(G.readout_nodes(fly))),
                     'readout_descending_motor': int(len(set(fly['idx_descending']) | set(fly['idx_motor']))),
                     'readout_visceral': int(len(set(fly['idx_visceral'])))}

@@ -157,6 +157,18 @@ def test_null_graphs():
                   f'{100 * np.abs(b1 - b0).sum() / b0.sum():.0f}% of connections change block')
 
 
+def test_input_neurons_are_optic_lobe():
+    """The first trained model wrote the image onto neurons outside the optic lobe, 468 of them readout neurons.
+    The input of every model since then must be optic-lobe intrinsic neurons that are not readout neurons."""
+    from graph_utils import select_input_nodes, readout_nodes, super_class_per_node
+    fly = torch.load(CONNECTOME / 'ultra_80k_connectome_cache.pt', map_location='cpu', weights_only=False)
+    sel = select_input_nodes(fly, 1024, 'idx_visual', verbose=False); sc = np.asarray(super_class_per_node(fly))
+    check('1,024 distinct input neurons', len(np.unique(sel)) == 1024)
+    check('every input neuron is an optic-lobe intrinsic neuron', bool((sc[sel] == 'optic_lobe_intrinsic').all()),
+          f"{int((sc[sel] == 'optic_lobe_intrinsic').sum())} of {len(sel)}")
+    check('no input neuron is a readout neuron', not set(sel.tolist()) & set(np.asarray(readout_nodes(fly)).tolist()))
+
+
 def test_statistics():
     import json
     from sklearn.metrics import roc_auc_score
@@ -191,7 +203,7 @@ if __name__ == '__main__':
     for fn in [test_no_patient_leakage, test_thresholds_reproduce_labels,
                test_derived_probability_consistency, test_shared_sparse_matches_sageconv,
                test_pruning_preserves_output, test_pruning_without_resting_state,
-               test_null_graphs, test_statistics, test_no_horizontal_flip]:
+               test_null_graphs, test_input_neurons_are_optic_lobe, test_statistics, test_no_horizontal_flip]:
         print(f'\n{fn.__name__}:')
         fn()
     print('\n' + ('ALL TESTS PASSED' if not FAILED else f'FAILED: {FAILED}'))

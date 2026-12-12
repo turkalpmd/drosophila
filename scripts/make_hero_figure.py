@@ -11,7 +11,9 @@ Fig. 4 of the manuscript is a different figure: scripts/make_decision_process_fi
 Everything shown is measured on trained models of the matched comparison (default v2r_fly_s0 and v2r_comp_s0):
 neuron positions are BANC soma positions; a neuron's brightness is the image-induced deviation of its state,
 ||h(radiograph) - h(blank image)||, square-root compressed on one scale shared by every brain in the figure.
-The patient is chosen by a fixed rule (firing_common.pick_case), not by eye.
+The patient is chosen by a fixed rule (firing_common.pick_case), not by eye. Panel a shows an illustrative
+public-domain radiograph (scripts/illustrative_radiograph.py), not the patient's: study images are under a data use
+agreement and are not reproduced. --study-radiograph draws the patient's own image, for local use only.
 
     python3 scripts/make_hero_figure.py                 # graphical abstract
 """
@@ -34,6 +36,7 @@ from scipy.stats import norm
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'src')); sys.path.insert(0, str(ROOT / 'scripts'))
 from paths import RUNS, IMAGES                                                                   # noqa: E402
+import illustrative_radiograph                                                                   # noqa: E402
 from dataset_v2 import get_dataloaders_v2, CONT_COLS, THRESHOLDS, CLAHE                          # noqa: E402
 from firing_common import load_model, deviation, geometry, pick_case, COMP_COLOR, LABELS         # noqa: E402
 
@@ -107,7 +110,8 @@ def compute(args):
     sd = np.array([stats[c]['std'] for c in CONT_COLS]); mn = np.array([stats[c]['mean'] for c in CONT_COLS])
     R = res['fly']['big']
     return dict(G_big=G_big, G_small=G_small, dust=dust, res=res, hi=hi, rule=rule, L=R['dev'].shape[0] - 1,
-                cxr=np.array(CLAHE()(Image.open(IMAGES / row.cxr_filename).convert('L'))),
+                cxr=np.array(CLAHE()(Image.open(IMAGES / row.cxr_filename).convert('L'))) if args.study_radiograph else illustrative_radiograph.load(equalise=True),
+                illustrative=not args.study_radiograph,
                 mu_cm=R['mu'] * sd + mn, sg_cm=R['sigma'] * sd, thr_cm=np.array([THRESHOLDS[c]['M' if row.sex == 'M' else 'F'] for c in CONT_COLS]),
                 true=[int(row.slvh), int(row.dlv), int(row.composite_slvh_dlv)])
 
@@ -126,7 +130,7 @@ def draw(D, S):
     ax_r = fig.add_axes([0.022, 0.475, 0.245, 0.245 * W / H], zorder=3)
     ax_r.imshow(D['cxr'], cmap='gray'); ax_r.set_xticks([]); ax_r.set_yticks([])
     for s in ax_r.spines.values(): s.set_color(S['comp']['visual']); s.set_linewidth(1.0)
-    head(0.022, 'a', 'Chest radiograph')
+    head(0.022, 'a', 'Radiograph (illustrative)' if D['illustrative'] else 'Chest radiograph')
     keys = [('visual', 'Optic lobe (input neurons)'), ('central', 'Central brain'), ('vnc', 'Nerve cord'), ('visceral', 'Visceral'), ('readout', 'Readout (descending, motor)')]
     for i, (c, name) in enumerate(keys):
         fig.text(0.026, 0.425 - 0.026 * i, '●', color=S['comp'][c], fontsize=6.5, va='center')
@@ -188,13 +192,15 @@ def main():
     ap.add_argument('--fly', default='v2r_fly_s0'); ap.add_argument('--null', default='v2r_comp_s0')
     ap.add_argument('--case', default='composite'); ap.add_argument('--pick', default='max')
     ap.add_argument('--style', default='dark', choices=['both', 'light', 'dark'])
+    ap.add_argument('--study-radiograph', action='store_true', help="draw the patient's own radiograph in panel a (data use agreement: do not distribute)")
     args = ap.parse_args()
     D = compute(args); PUB.mkdir(parents=True, exist_ok=True)
     for name in (['light', 'dark'] if args.style == 'both' else [args.style]):
         S = STYLES[name]; fig = draw(D, S)
+        out = S['out'] if D['illustrative'] else S['out'] + '_study_radiograph'              # the study image is never written under the delivered name
         for ext in ('png', 'pdf'):
-            fig.savefig(PUB / f"{S['out']}.{ext}", dpi=400, facecolor=S['bg'])
-        plt.close(fig); print(f"Written {PUB / S['out']}.png / .pdf")
+            fig.savefig(PUB / f"{out}.{ext}", dpi=400, facecolor=S['bg'])
+        plt.close(fig); print(f"Written {PUB / out}.png / .pdf")
 
 if __name__ == '__main__':
     main()

@@ -1,13 +1,18 @@
 # Fly connectome routing for chest radiograph interpretation: analysis code
 
-Analysis code for the study *Routing through a fly connectome offers no advantage over rewired graphs for chest
-radiograph interpretation*. The study routes DenseNet-121 features of chest radiographs through a sampled subgraph
+Analysis code for a study of a fruit fly (*Drosophila*) connectome used as the wiring of a deep learning model for
+chest radiographs, compared with randomly rewired networks. The study routes DenseNet-121 features of chest radiographs through a sampled subgraph
 of the BANC *Drosophila* connectome and compares it with rewired null graphs (compartment-preserving,
 degree-preserving and Erdős–Rényi) in end-to-end training, in adjacency substitution at inference and in an
 echo-state reservoir whose weights are the synapse table, for the detection of severe left ventricular hypertrophy
 and dilated left ventricle.
 
-This repository holds code only: no data, model weights, results, figures or manuscript text.
+This repository holds code only: no data, model weights, results, figures or manuscript text. The one image in it
+(`assets/illustrative_radiograph/`) is a public-domain radiograph used as an illustration in figures; it is not study
+data.
+
+An archived copy of this code is at https://doi.org/10.5281/zenodo.25137433. The code is released under the MIT
+license (`LICENSE`); the image in `assets/illustrative_radiograph/` is in the public domain.
 
 ## Data
 
@@ -30,7 +35,7 @@ All paths are resolved from the repository root in `src/paths.py`. Outputs go to
 | `experiments/` | `train_v2.py` (end-to-end training of every arm), the reservoir analyses (`connectome_reservoir*.py`: fixed setting, learning curve, temporal hold-out), frozen-feature probes, and the first-round training script. |
 | `scripts/make_null_graphs.py`, `scripts/make_control_graphs.py` | Rewired graphs and the positive-control graphs (thinned or input-severed connectome). |
 | `scripts/analysis/` | Statistics: prespecified contrasts (`revision_stats.py`), run-inclusive intervals, budget-matched no-graph contrasts, positive controls and temporal hold-out (`seed_sensitivity.py`), AUPRC, calibration and subgroups (`manuscript_metrics.py`), adjacency substitution (`lesion_matched.py`, `lesion_test.py`), graph composition and reach, cohort tables, test-set usage. |
-| `scripts/make_*figure*.py` | Figures. Some draw a radiograph of the dataset and therefore need the data. |
+| `scripts/make_*figure*.py` | Figures. They need the data and trained models. The radiograph in Figure 4 and in the graphical abstract (`make_decision_process_figure.py`, `make_hero_figure.py`) is the public-domain image in `assets/illustrative_radiograph/` (source in `SOURCE.md` there), not a study image. Other scripts that draw a radiograph, and the animations, use study images; their output may not be distributed. |
 | `scripts/run_*.sh` | The run queues as they were executed (training runs, probes, review runs). |
 | `tests/test_pipeline.py` | Correctness checks of the data pipeline, graph pruning and model. |
 | `archive/v1_code/` | The two animation scripts cited in the paper: `src/generate_synaptic_firing_animations_en.py` draws the hand-authored animation (synthetic graph and hand-written envelopes; no model, no image), and `scripts/generate_real_model_firing_animations.py` the animations of the first, miswired model (needs the data and that model). |
